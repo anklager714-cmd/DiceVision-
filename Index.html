@@ -1,0 +1,149 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DiceVision</title>
+<style>
+body {
+  background: #101827;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+  padding: 20px;
+}
+h1 { color: #65d6ff; }
+video {
+  width: 100%;
+  border-radius: 12px;
+}
+button {
+  padding: 14px 20px;
+  margin: 10px;
+  border: none;
+  border-radius: 10px;
+  background: #168bd0;
+  color: white;
+  font-size: 16px;
+}
+.panel {
+  background: #202d40;
+  border-radius: 12px;
+  padding: 15px;
+  margin: 12px 0;
+}
+.result {
+  font-size: 50px;
+  color: #65d6ff;
+}
+</style>
+</head>
+<body>
+
+<h1>🎲 DiceVision</h1>
+<p>Mobile Dice Tracking</p>
+
+<div class="panel">
+<video id="video" autoplay playsinline muted></video>
+<p id="status">Camera not started</p>
+<button onclick="startCamera()">Start Camera</button>
+</div>
+
+<div class="panel">
+<h3>Movement Tracking</h3>
+<p id="motion">Movement: 0%</p>
+</div>
+
+<div class="panel">
+<h3>Dice Recognition</h3>
+<button onclick="analyzeDice()">Analyze Dice</button>
+<div class="result" id="result">?</div>
+<p id="details">Waiting...</p>
+</div>
+
+<canvas id="canvas" hidden></canvas>
+
+<script>
+const video = document.getElementById("video");
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+let previous = null;
+let running = false;
+
+async function startCamera() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "environment" },
+      audio: false
+    });
+
+    video.srcObject = stream;
+    await video.play();
+
+    document.getElementById("status").textContent =
+      "Camera connected!";
+
+    running = true;
+    track();
+
+  } catch (error) {
+    document.getElementById("status").textContent =
+      "Camera error: " + error.message;
+  }
+}
+
+function track() {
+  if (!running) return;
+
+  if (video.readyState >= 2) {
+    canvas.width = 96;
+    canvas.height = 96;
+
+    ctx.drawImage(video, 0, 0, 96, 96);
+
+    const frame = ctx.getImageData(0, 0, 96, 96);
+    const pixels = frame.data;
+
+    if (previous) {
+      let difference = 0;
+
+      for (let i = 0; i < pixels.length; i += 4) {
+        const a = (previous[i] + previous[i+1] +
+          previous[i+2]) / 3;
+
+        const b = (pixels[i] + pixels[i+1] +
+          pixels[i+2]) / 3;
+
+        difference += Math.abs(a-b);
+      }
+
+      const movement = Math.min(
+        100, difference / (96*96) * 1.5
+      );
+
+      document.getElementById("motion").textContent =
+        "Movement: " + movement.toFixed(1) + "%";
+    }
+
+    previous = new Uint8ClampedArray(pixels);
+  }
+
+  requestAnimationFrame(track);
+}
+
+function analyzeDice() {
+  if (video.readyState < 2) {
+    alert("Start the camera first!");
+    return;
+  }
+
+  document.getElementById("result").textContent = "?";
+  document.getElementById("details").textContent =
+    "This starter version tracks movement. Dice face recognition still needs to be added.";
+}
+</script>
+
+</body>
+</html>
